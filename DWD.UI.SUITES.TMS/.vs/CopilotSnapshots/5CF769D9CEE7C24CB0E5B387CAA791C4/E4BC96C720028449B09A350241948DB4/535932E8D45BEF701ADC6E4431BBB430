@@ -1,0 +1,76 @@
+﻿Imports System.Net.Http
+Imports System.Net.Http.Headers
+Imports System.Text
+Imports System.Text.Json
+Imports System.Threading.Tasks
+
+Public NotInheritable Class StaticApiConfig
+    Public Shared Property BaseUrl As String = "https://api.granicus.example"
+    Public Shared Property ApiKey As String = "YOUR_API_KEY"
+End Class
+
+Public Class EmailMessageRequest
+    Public Property [To] As String
+    Public Property Subject As String
+    Public Property Body As String
+    Public Property IsHtml As Boolean
+End Class
+
+Public Class SmsMessageRequest
+    Public Property PhoneNumber As String
+    Public Property Message As String
+End Class
+
+Public Class MessageApiResponse
+    Public Property Success As Boolean
+    Public Property MessageId As String
+    Public Property [Error] As String
+End Class
+
+Public NotInheritable Class StaticApiMessagingClient
+    Private Shared ReadOnly _httpClient As New HttpClient()
+
+    Public Shared Async Function SendEmailAsync(request As EmailMessageRequest) As Task(Of MessageApiResponse)
+        Return Await PostAsync("/messages/email", request)
+    End Function
+
+    Public Shared Async Function SendSmsAsync(request As SmsMessageRequest) As Task(Of MessageApiResponse)
+        Return Await PostAsync("/messages/sms", request)
+    End Function
+
+    Private Shared Async Function PostAsync(endpoint As String, payload As Object) As Task(Of MessageApiResponse)
+        Dim options As New JsonSerializerOptions With {
+            .PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+        }
+
+        Dim json = JsonSerializer.Serialize(payload, options)
+        Dim content As New StringContent(json, Encoding.UTF8, "application/json")
+
+        _httpClient.BaseAddress = New Uri(StaticApiConfig.BaseUrl)
+        _httpClient.DefaultRequestHeaders.Authorization = New AuthenticationHeaderValue("Bearer", StaticApiConfig.ApiKey)
+
+        Dim response = Await _httpClient.PostAsync(endpoint, content)
+        Dim body = Await response.Content.ReadAsStringAsync()
+
+        If String.IsNullOrWhiteSpace(body) Then
+            Return New MessageApiResponse With {
+                .Success = response.IsSuccessStatusCode,
+                .Error = If(response.IsSuccessStatusCode, Nothing, $"HTTP {(CInt(response.StatusCode))}")
+            }
+        End If
+
+        Dim apiResponse = JsonSerializer.Deserialize(Of MessageApiResponse)(body, options)
+        If apiResponse Is Nothing Then
+            Return New MessageApiResponse With {
+                .Success = response.IsSuccessStatusCode,
+                .Error = If(response.IsSuccessStatusCode, Nothing, body)
+            }
+        End If
+
+        If Not response.IsSuccessStatusCode AndAlso String.IsNullOrEmpty(apiResponse.Error) Then
+            apiResponse.Error = $"HTTP {(CInt(response.StatusCode))}"
+        End If
+
+        Return apiResponse
+    End Function
+End Class

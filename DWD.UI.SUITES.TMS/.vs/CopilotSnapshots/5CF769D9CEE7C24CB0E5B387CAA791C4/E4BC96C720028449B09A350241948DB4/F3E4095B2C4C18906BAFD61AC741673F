@@ -1,0 +1,29 @@
+﻿Imports System
+
+Module Module1
+
+    Sub Main()
+        StaticApiConfig.BaseUrl = "https://api.granicus.example"
+        StaticApiConfig.ApiKey = "YOUR_API_KEY"
+
+        Dim emailRequest As New EmailMessageRequest With {
+            .To = "user@domain.com",
+            .Subject = "Test Email",
+            .Body = "Hello from VB",
+            .IsHtml = False
+        }
+
+        Dim emailResponse = StaticApiMessagingClient.SendEmailAsync(emailRequest).GetAwaiter().GetResult()
+        Console.WriteLine($"Email Success: {emailResponse.Success}, MessageId: {emailResponse.MessageId}, Error: {emailResponse.Error}")
+
+        Dim smsRequest As New SmsMessageRequest With {
+            .PhoneNumber = "+15551234567",
+            .Message = "Test SMS from VB"
+        }
+
+        Dim smsResponse = StaticApiMessagingClient.SendSmsAsync(smsRequest).GetAwaiter().GetResult()
+        Console.WriteLine($"SMS Success: {smsResponse.Success}, MessageId: {smsResponse.MessageId}, Error: {smsResponse.Error}")
+
+    End Sub
+
+End Module
